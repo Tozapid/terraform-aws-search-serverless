@@ -124,25 +124,3 @@ resource "aws_lambda_function_event_invoke_config" "app" {
   function_name          = aws_lambda_function.app.function_name
   maximum_retry_attempts = 0
 }
-
-# The tick: every tick_minutes the function sends the mail that is due and
-# starts the next collection of the queue.
-resource "aws_cloudwatch_event_rule" "tick" {
-  name                = "${local.name}-tick"
-  description         = "Sends the mail that is due and starts the next collection of the queue."
-  schedule_expression = "rate(${var.tick_minutes} minutes)"
-}
-
-resource "aws_cloudwatch_event_target" "tick" {
-  rule  = aws_cloudwatch_event_rule.tick.name
-  arn   = aws_lambda_function.app.arn
-  input = jsonencode({ action = "tick" })
-}
-
-resource "aws_lambda_permission" "tick" {
-  statement_id  = "AllowEventBridgeTick"
-  action        = "lambda:InvokeFunction"
-  function_name = aws_lambda_function.app.function_name
-  principal     = "events.amazonaws.com"
-  source_arn    = aws_cloudwatch_event_rule.tick.arn
-}
