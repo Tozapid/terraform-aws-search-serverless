@@ -32,7 +32,7 @@ flowchart LR
   CF -->|page| WEB[(S3: page)]
   CF -->|/api/*| API[API Gateway] --> L[Lambda]
   B -->|sign in| COG[Cognito]
-  EB[EventBridge, every tick_minutes] -->|tick| L
+  EB[EventBridge Scheduler, every tick_minutes] -->|tick| L
   L -->|one invocation per due search| L
   L <--> DB[(DynamoDB)]
   L -->|RSS, HTML| SE[Search engines]
@@ -46,7 +46,7 @@ flowchart LR
 | Page | S3 + CloudFront, on its own domain or on the `*.cloudfront.net` address |
 | Sign-in | Cognito user pool, no self sign-up, optional TOTP; group `admins` |
 | API | API Gateway HTTP API with a Cognito JWT authorizer, Lambda `lambda/search.py` (Python, arm64) |
-| Schedule | EventBridge `rate(tick_minutes)` wakes the same Lambda: it sends the mail whose time has come and starts the next collection of the queue; the sparse index `due` of the table lists the mail of the next hours |
+| Schedule | EventBridge Scheduler `rate(tick_minutes)` (`schedules.tf`) wakes the same Lambda: it sends the mail whose time has come and starts the next collection of the queue; the sparse index `due` of the table lists the mail of the next hours |
 | Engines | `lambda/engines.py`: RSS and HTML pages, read as a browser without JavaScript reads them |
 | Data | DynamoDB on demand, one table: searches, what they sent, their history, combined digests, settings, the month's AI spend |
 | Mail | SES, with a configuration set that counts opens and leaves links alone (mail only) |
@@ -57,7 +57,7 @@ flowchart LR
 
 The time of a schedule is the time of its mail. The results are collected ahead of it, through a queue, and at that time the mail only goes out:
 
-- every `tick_minutes` (5 by default) EventBridge wakes the Lambda, which looks at the mail of the next `collect_lead_minutes` (180 by default, three hours) in the sparse index `due`;
+- every `tick_minutes` (5 by default) EventBridge Scheduler wakes the Lambda, which looks at the mail of the next `collect_lead_minutes` (180 by default, three hours) in the sparse index `due`;
 - a search joins the queue no earlier than `collect_lead_minutes` before its mail and not before its previous mail went out (`collect_after`), so that what that mail carried counts as sent;
 - a tick starts at most one collection, the one whose mail is due first, and none while another is under way: the engines hear from one search at a time, at least `tick_minutes` apart. The collection runs in an invocation of its own and keeps the new results and the AI digest in `sk = REPORT#<id>`; the page shows "results collected …";
 - when every engine fails and the mail is at least 30 minutes off, the search is collected again in 30 minutes (`retry_after`); a collection that has not finished in 15 minutes is taken for lost and started again;
@@ -146,7 +146,7 @@ Steps to production:
 ### What you need
 
 1. An S3 bucket for Terraform state (the S3 backend with the native lockfile, Terraform 1.10+).
-2. The GitHub OIDC provider in the AWS account and a role for this repository that trusts only jobs of the GitHub environment `demo`. Its permissions: everything named with the `name` prefix (`s3:*` on `arn:aws:s3:::search-serverless-*`, the table, functions and Lambda layers, roles with `iam:PassRole`, log groups, SSM parameters, EventBridge rules), API Gateway, Cognito and CloudFront (their ids are generated), log delivery for API access logs, and the state objects under the state key prefix. The demo needs no SES, ACM or Route 53; production adds them.
+2. The GitHub OIDC provider in the AWS account and a role for this repository that trusts only jobs of the GitHub environment `demo`. Its permissions: everything named with the `name` prefix (`s3:*` on `arn:aws:s3:::search-serverless-*`, the table, functions and Lambda layers, roles with `iam:PassRole`, log groups, SSM parameters, EventBridge rules, EventBridge Scheduler schedules and schedule groups), API Gateway, Cognito and CloudFront (their ids are generated), log delivery for API access logs, and the state objects under the state key prefix. The demo needs no SES, ACM or Route 53; production adds them.
 3. In the GitHub repository: the environment `demo`, and the variables `AWS_ROLE_ARN` (the role) and `TF_STATE_BUCKET` (the state bucket). There are no secrets. Optionally `ACCESS_LOGS_BUCKET`: the CI passes it as `access_logs_bucket`, and the CloudFront access logs of the site go there (see [Access logs](#access-logs)); the role then also needs log delivery in `us-east-1` (`logs:PutDeliverySource`, `PutDeliveryDestination`, `CreateDelivery` and their `Get`/`Delete`/`Describe` on names with the prefix) and `s3:GetBucketPolicy` on that bucket.
 4. Python 3 with pip (or the venv module) and access to PyPI where Terraform plans: `lambda/build_layer.py` fetches the wheels of `lambda/requirements.txt` (`tzdata` for the time zones, `PySocks` for SOCKS proxies) for Linux arm64 into `.build/layer`.
 5. Amazon Bedrock in the account: Amazon's own models such as Nova need no subscription.

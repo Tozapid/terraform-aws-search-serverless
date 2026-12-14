@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.5.4
+
+### Changed
+
+- The tick runs on a schedule of EventBridge Scheduler (`schedules.tf`: the group `<name>`, the role `<name>-scheduler`) instead of a scheduled EventBridge rule, which AWS now calls legacy. The next apply deletes the rule `<name>-tick` and makes a schedule of the same name; `tick_minutes` does not change. A deploy role needs `scheduler:*Schedule*` on `schedule/<name>*` and `schedule-group/<name>*` (see README).
+
 ## v1.5.3
 
 ### Security
