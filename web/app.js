@@ -1059,6 +1059,9 @@
     const sections = config.demo ? [] : [["password", t("password.title")], ["mfa", t("mfa.title")]];
     sections.push(["language", t("language.title")], ["ai", t("aiTab.title")]);
     if (state.me.admin) sections.push(["users", t("users.title")], ["proxy", t("proxy.title")]);
+    // Backups of the whole site (backups.js): administrators, where the
+    // module has them on, and in the demo turned off.
+    if (state.me.admin && (config.backup || config.demo) && window.SiteBackups) sections.push(["backups", window.SiteBackups.title(language)]);
     sections.push(["version", t("version.title")]);
     let current = sections.some(([key]) => key === section) ? section : "password";
     const body = el("div", { class: "settings-body" });
@@ -1092,7 +1095,15 @@
         },
       }, label)));
       body.replaceChildren();
-      if (current === "password") body.append(passwordForm());
+      if (current === "backups") {
+        window.SiteBackups.render(body, {
+          apiBase: config.apiBase || "/api",
+          token: async () => (await currentSession()).getIdToken().getJwtToken(),
+          lang: language,
+          demo: Boolean(config.demo),
+          contents: config.backupContents || {},
+        });
+      } else if (current === "password") body.append(passwordForm());
       else if (current === "mfa") showMfa(body);
       else if (current === "ai") showAi(body);
       else if (current === "users") showUsers(body, close);
