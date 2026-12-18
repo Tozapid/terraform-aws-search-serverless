@@ -89,7 +89,7 @@ resource "aws_s3_object" "index" {
 
   lifecycle {
     precondition {
-      condition     = strcontains(local.index_html, "/demo/api.js") && strcontains(local.index_html, "/demo/kit.css") && !strcontains(local.index_html, "cdn.jsdelivr.net")
+      condition     = strcontains(local.index_html, "/demo/api.js") && strcontains(local.index_html, "/demo/kit.css") && !strcontains(local.index_html, "amazon-cognito")
       error_message = "web/index.html has changed: the demo no longer finds where its scripts go."
     }
   }

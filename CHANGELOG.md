@@ -5,6 +5,7 @@
 ### Changed
 
 - The public demo is static files on S3 and CloudFront (`demo/`): the page of `web/`, with the answers of the API made in the visitor's browser (`demo/web/`). It no longer deploys the module.
+- Settings: the password and two-factor authentication share one tab, Password and 2FA, as in the other `*-serverless` modules.
 
 ### Removed
 

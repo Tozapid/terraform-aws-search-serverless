@@ -8,7 +8,7 @@ Everything is Terraform and AWS managed services: no third-party API, no API key
 
 **<https://dez6kwn58upj9.cloudfront.net>**
 
-The demo is **static files**: the real page of [`web/`](web) with no server behind it, so nothing has to wake up and no sign-in is asked. Create, edit, switch off and delete searches, preview and run them, read their history, turn on the combined digest, switch the language: the answers of the API are made in your browser ([`demo/web/api.js`](demo/web/api.js)) over the examples of [`seed/seed.json`](seed/seed.json). What you change stays in your browser; **Start over** at the bottom of the page brings the examples back. No search engine or model is asked and no mail is sent: what a run finds in the demo is made up and says so. The users and the proxies are there to look at.
+The demo is **static files**: the real page of [`web/`](web) with no server behind it, so nothing has to wake up and no sign-in is asked. Create, edit, switch off and delete searches, preview and run them, read their history, turn on the combined digest, switch the language: the answers of the API are made in your browser ([`demo/web/api.js`](demo/web/api.js)) over the examples of [`seed/seed.json`](seed/seed.json). What you change stays in your browser; **Start over** at the bottom of the page brings the examples back. No search engine or model is asked and no mail is sent: what a run finds in the demo is made up and says so. Every section of the settings is there to look at and click through: the password and two-factor authentication, the users, the proxies and the backups answer "Not available in the demo" to a change.
 
 ## Features
 
@@ -180,7 +180,7 @@ terraform apply
 
 ## Backups
 
-With `site_backup = true` (production; the demo shows the section turned off) the module backs up the whole site to a bucket of its own, `<name>-backups-<account>` (`site-backup.tf`, encrypted with the AWS managed key `aws/s3`):
+With `site_backup = true` (production; the demo shows the section with made-up backups) the module backs up the whole site to a bucket of its own, `<name>-backups-<account>` (`site-backup.tf`, encrypted with the AWS managed key `aws/s3`):
 
 - the DynamoDB table, every item as DynamoDB JSON;
 - the Cognito users with their attributes, groups and two-factor state, and the groups (Cognito gives no passwords and no authenticator secrets);

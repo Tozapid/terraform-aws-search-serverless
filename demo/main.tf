@@ -32,10 +32,10 @@ locals {
   email    = "demo@example.com"
   password = "Demo-Password-1"
 
-  # The page without the libraries of Cognito and the QR code, and with the
+  # The page without the library of Cognito, and with the
   # scripts of the demo before app.js.
   index = replace(
-    replace(file("${path.module}/../web/index.html"), "/ *<script src=\"https://cdn\\.jsdelivr\\.net/[^>]*></script>\\n/", ""),
+    replace(file("${path.module}/../web/index.html"), "/ *<script src=\"https://cdn\\.jsdelivr\\.net/npm/amazon-cognito[^>]*></script>\\n/", ""),
     "<script src=\"/app.js\"></script>",
     "<script src=\"/demo/kit.js\"></script>\n  <script src=\"/demo/api.js\"></script>\n  <script src=\"/app.js\"></script>",
   )
@@ -49,7 +49,7 @@ locals {
       user_pool_id    = "static-demo"
       client_id       = "static-demo"
       issuer          = jsonencode("")
-      demo            = jsonencode({ email = local.email, password = local.password })
+      demo            = jsonencode({ email = local.email, password = local.password, static = true })
     }),
     "window.STATIC_DEMO = ${jsonencode({
       name       = var.name
@@ -57,7 +57,9 @@ locals {
       repository = "Tozapid/terraform-aws-search-serverless"
       email      = local.email
       password   = local.password
-      seed       = jsondecode(file("${path.module}/../seed/seed.json"))
+      # What Settings → Backups says a backup holds.
+      backups = { table = true, users = true, files = [], ssm = "/${var.name}/" }
+      seed    = jsondecode(file("${path.module}/../seed/seed.json"))
     })};",
     "",
   ])
@@ -71,6 +73,8 @@ locals {
 
   csp = join("; ", [
     "default-src 'self'",
+    # The QR code of two-factor authentication.
+    "script-src 'self' https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/",
     "img-src 'self' data:",
     "object-src 'none'",
     "base-uri 'self'",

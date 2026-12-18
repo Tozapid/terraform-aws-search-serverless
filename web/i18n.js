@@ -196,6 +196,7 @@ window.SEARCH_I18N = {
       "ai.error": "Bedrock returned an error; sent without the digest:",
 
       "account.title": "Settings",
+      "security.title": "Password and 2FA",
       "password.title": "Password",
       "password.current": "Current password",
       "password.new": "New password",
@@ -503,6 +504,7 @@ window.SEARCH_I18N = {
       "ai.error": "Bedrock вернул ошибку; отправлено без сводки:",
 
       "account.title": "Настройки",
+      "security.title": "Пароль и 2FA",
       "password.title": "Пароль",
       "password.current": "Текущий пароль",
       "password.new": "Новый пароль",
@@ -810,6 +812,7 @@ window.SEARCH_I18N = {
       "ai.error": "Bedrock a renvoyé une erreur ; envoyé sans résumé :",
 
       "account.title": "Paramètres",
+      "security.title": "Mot de passe et 2FA",
       "password.title": "Mot de passe",
       "password.current": "Mot de passe actuel",
       "password.new": "Nouveau mot de passe",
@@ -1117,6 +1120,7 @@ window.SEARCH_I18N = {
       "ai.error": "Bedrock ha restituito un errore; inviato senza riepilogo:",
 
       "account.title": "Impostazioni",
+      "security.title": "Password e 2FA",
       "password.title": "Password",
       "password.current": "Password attuale",
       "password.new": "Nuova password",

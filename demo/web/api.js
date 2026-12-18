@@ -77,7 +77,7 @@
   const FOUND = {
     en: { source: "Example News", snippet: "Made-up result of the demo: here the search engines' own text would stand.",
       titles: ["Example: what changed in “{q}” this week", "Example: “{q}”, a guide for beginners", "Example: five questions about “{q}”",
-        "Example: “{q}” compared with the alternatives", "Example: the numbers behind “{q}”", "Example: an interview about “{q}”",
+      "Example: “{q}” compared with the alternatives", "Example: the numbers behind “{q}”", "Example: an interview about “{q}”",
         "Example: “{q}”, what to expect next year", "Example: mistakes to avoid with “{q}”"],
       digest: "Made-up digest of the demo: in a real installation a model of Amazon Bedrock sums up the results here.", },
     ru: { source: "Example News", snippet: "Вымышленный результат демо: здесь был бы текст из поисковика.",
@@ -262,12 +262,23 @@
       if (owner && owner !== site.email) return { ...all, items: [], digest: null };
       return owner ? all : { ...all, digest: undefined };
     }
-    if (parts[1] === "proxy") return { enabled: false, direct_first: true, engines: ["duckduckgo", "brave"], proxies: [] };
+    if (parts[1] === "proxy") {
+      return {
+        enabled: false, direct_first: true, engines: ["duckduckgo", "brave"],
+        proxies: [
+          { id: "demo0001", url: "socks5h://reader:****@proxy.example.net:1080", has_password: true },
+          { id: "demo0002", url: "http://proxy.example.org:3128", has_password: false },
+        ],
+      };
+    }
     if (parts[1] === "users") {
-      return { items: [{
-        email: site.email, status: "CONFIRMED", enabled: true, created: data.searches[0] ? data.searches[0].created_at : iso(new Date()),
-        admin: true, mfa: false, searches: data.searches.length, self: true,
-      }] };
+      const user = { status: "CONFIRMED", enabled: true, created: iso(new Date()), admin: false, mfa: false, searches: 0, self: false };
+      return { items: [
+        { ...user, email: "anna@example.com", mfa: true },
+        { ...user, email: site.email, admin: true, searches: data.searches.length, self: true },
+        { ...user, email: "new.user@example.com", status: "FORCE_CHANGE_PASSWORD" },
+        { ...user, email: "peter@example.com", enabled: false },
+      ] };
     }
     return fail(404, "not_found");
   }

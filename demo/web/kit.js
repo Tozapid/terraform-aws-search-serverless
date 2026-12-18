@@ -17,11 +17,13 @@
   const KEEP_MS = 7 * 24 * 3600 * 1000;
 
   const TEXT = {
-    en: { note: "Static demo: no server, your changes stay in this browser.", reset: "Start over" },
-    ru: { note: "Статичное демо: сервера нет, изменения остаются в этом браузере.", reset: "Начать заново" },
-    fr: { note: "Démo statique : pas de serveur, vos modifications restent dans ce navigateur.", reset: "Recommencer" },
-    it: { note: "Demo statica: nessun server, le modifiche restano in questo browser.", reset: "Ricomincia" },
+    en: { note: "Static demo: no server, your changes stay in this browser.", reset: "Start over", off: "Not available in the demo" },
+    ru: { note: "Статичное демо: сервера нет, изменения остаются в этом браузере.", reset: "Начать заново", off: "В демо это недоступно" },
+    fr: { note: "Démo statique : pas de serveur, vos modifications restent dans ce navigateur.", reset: "Recommencer", off: "Indisponible dans la démo" },
+    it: { note: "Demo statica: nessun server, le modifiche restano in questo browser.", reset: "Ricomincia", off: "Non disponibile nella demo" },
   };
+
+  const words = () => TEXT[(document.documentElement.lang || "").slice(0, 2)] || TEXT.en;
 
   // Storage ------------------------------------------------------------------
 
@@ -79,6 +81,37 @@
     api = definition;
   }
 
+  // Settings → Backups (backups.js), as with site_backup = true: the settings
+  // and a few backups to look at; nothing can be changed.
+  function backups(method, rest) {
+    if (method !== "GET" || rest) throw new ApiError(403, "demo", "demo");
+    const day = 24 * 3600 * 1000;
+    const last = new Date();
+    last.setUTCHours(3, 0, 0, 0);
+    if (last > Date.now()) last.setTime(last - day);
+    const contents = site.backups || {};
+    const list = [[0, ["daily", "weekly", "monthly"]], [1, ["daily"]], [2, ["daily"]], [7, ["weekly"]], [14, ["weekly"]], [31, ["monthly"]]];
+    return {
+      settings: {
+        enabled: true, frequency: "daily", hours: 6, weekday: "SUN", day: 1, time: "03:00", timezone: "UTC",
+        keep_hourly: 3, keep_daily: 3, keep_weekly: 3, keep_monthly: 3,
+      },
+      bucket: `${site.name}-backups-123456789012`,
+      contents,
+      version: site.version,
+      running: null,
+      backups: list.map(([age, keep], index) => {
+        const started = new Date(last - age * day).toISOString();
+        return {
+          id: `demo-${index}`, status: "done", trigger: "scheduled", version: site.version, started, keep,
+          archive: `${site.name}-${site.version}-${started.slice(0, 10)}.tar.gz`,
+          counts: { table: 120 - index * 4, users: 3, ...((contents.files || []).length ? { files: 24 - index } : {}) },
+          bytes: 2400000 - index * 70000,
+        };
+      }),
+    };
+  }
+
   async function answer(url, init) {
     const path = url.pathname.replace(/^\/api(?=\/|$)/, "");
     const method = String((init && init.method) || "GET").toUpperCase();
@@ -94,7 +127,8 @@
           throw new ApiError(400, "bad_json", "Invalid JSON");
         }
       }
-      const result = await api.handle({
+      const section = path.match(/^\/backups(?:\/(.*))?$/);
+      const result = section ? backups(method, section[1]) : await api.handle({
         method,
         path,
         parts: path.split("/").filter(Boolean).map(decodeURIComponent),
@@ -165,6 +199,12 @@
       later(done, null, "SUCCESS");
     }
     getUserData(done) { later(done, null, { UserMFASettingList: [] }); }
+    // The password and the authenticator app: the forms and the QR code are
+    // there to look at, the last step refuses.
+    changePassword(current, next, done) { later(done, new Error(words().off)); }
+    associateSoftwareToken(callbacks) { later(callbacks.associateSecretCode, "STATICDEMOSTATICDEMOSTATICDEMO22"); }
+    verifySoftwareToken(code, device, callbacks) { later(callbacks.onFailure, new Error(words().off)); }
+    setUserMfaPreference(sms, totp, done) { later(done, new Error(words().off)); }
   }
 
   window.AmazonCognitoIdentity = {
@@ -187,9 +227,8 @@
   button.addEventListener("click", startOver);
   note.append(text, button);
   function draw() {
-    const words = TEXT[(document.documentElement.lang || "").slice(0, 2)] || TEXT.en;
-    text.textContent = words.note;
-    button.textContent = words.reset;
+    text.textContent = words().note;
+    button.textContent = words().reset;
   }
   draw();
   new MutationObserver(draw).observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
