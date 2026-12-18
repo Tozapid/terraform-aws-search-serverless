@@ -1,7 +1,8 @@
-# The public demo: the module of this repository at its CloudFront address,
-# with the sign-in published on the page, searches that run but send no mail
-# and the reset six hours after a change. The CI of the repository deploys it from this
-# directory.
+# The public demo: the page of this repository as static files, with no
+# server behind it. A private bucket and CloudFront serve web/ as it is;
+# demo/web/ stands in for Cognito and the API in the browser of the visitor
+# (kit.js, api.js), over the examples of seed/seed.json. The module of the
+# repository is not deployed here. The CI deploys it from this directory.
 provider "aws" {
   region = var.region
 
@@ -19,18 +20,61 @@ provider "aws" {
   }
 }
 
-module "search" {
-  source = "../"
+data "aws_caller_identity" "current" {}
 
-  providers = {
-    aws        = aws
-    aws.global = aws.global
+locals {
+  web_bucket = "${var.name}-web-${data.aws_caller_identity.current.account_id}"
+
+  # The version of the page: the newest entry of CHANGELOG.md.
+  version = regex("(?m)^## (v[0-9]+\\.[0-9]+\\.[0-9]+)(?:\\s|$)", file("${path.module}/../CHANGELOG.md"))[0]
+
+  # Published on the sign-in page, which shows after a sign-out.
+  email    = "demo@example.com"
+  password = "Demo-Password-1"
+
+  # The page without the libraries of Cognito and the QR code, and with the
+  # scripts of the demo before app.js.
+  index = replace(
+    replace(file("${path.module}/../web/index.html"), "/ *<script src=\"https://cdn\\.jsdelivr\\.net/[^>]*></script>\\n/", ""),
+    "<script src=\"/app.js\"></script>",
+    "<script src=\"/demo/kit.js\"></script>\n  <script src=\"/demo/api.js\"></script>\n  <script src=\"/app.js\"></script>",
+  )
+  index_html = replace(local.index, "</head>", "  <link rel=\"stylesheet\" href=\"/demo/kit.css\">\n</head>")
+
+  config_js = join("\n", [
+    templatefile("${path.module}/../web/config.js.tftpl", {
+      backup          = jsonencode(false)
+      backup_contents = jsonencode({ table = true, users = true, files = [], ssm = "/${var.name}/" })
+      region          = var.region
+      user_pool_id    = "static-demo"
+      client_id       = "static-demo"
+      issuer          = jsonencode("")
+      demo            = jsonencode({ email = local.email, password = local.password })
+    }),
+    "window.STATIC_DEMO = ${jsonencode({
+      name       = var.name
+      version    = local.version
+      repository = "Tozapid/terraform-aws-search-serverless"
+      email      = local.email
+      password   = local.password
+      seed       = jsondecode(file("${path.module}/../seed/seed.json"))
+    })};",
+    "",
+  ])
+
+  content_types = {
+    css  = "text/css; charset=utf-8"
+    html = "text/html; charset=utf-8"
+    js   = "text/javascript; charset=utf-8"
+    svg  = "image/svg+xml"
   }
 
-  name               = var.name
-  demo               = true
-  admin_email        = "demo@example.com"
-  admin_password     = "Demo-Password-1"
-  reset_delay_hours  = 6
-  access_logs_bucket = var.access_logs_bucket
+  csp = join("; ", [
+    "default-src 'self'",
+    "img-src 'self' data:",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+  ])
 }

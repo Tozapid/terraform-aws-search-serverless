@@ -1,7 +1,7 @@
 variable "region" {
   type        = string
   default     = "eu-central-1"
-  description = "Region of every resource but CloudFront: the API, the searches, the mail and the sign-in."
+  description = "Region of the bucket; CloudFront is global."
 }
 
 # The CI reads this default: a preview of a pull request is <name>-pr<N>.
