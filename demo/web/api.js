@@ -162,8 +162,8 @@
 
   // Examples -----------------------------------------------------------------------
 
-  // What lambda/reset.py wrote into the table: the searches of seed.json,
-  // their times counted back from now.
+  // The searches of seed.json with their history, the times counted back
+  // from now.
   function seed(now) {
     const ago = (minutes) => iso(now.getTime() - minutes * 60 * 1000);
     const data = {

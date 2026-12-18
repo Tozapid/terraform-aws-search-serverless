@@ -312,10 +312,7 @@
     loginCard([
       el("img", { class: "login-mark", src: "/favicon.svg", alt: "" }),
       el("h1", {}, t("brand")),
-      demo.email ? el("p", { class: "demo-note" }, [
-        t("demo.signIn", { email: demo.email, password: demo.password }),
-        demo.reset ? " " + t("demo.reset", { hours: demo.reset }) : "",
-      ]) : null,
+      demo.email ? el("p", { class: "demo-note" }, t("demo.signIn", { email: demo.email, password: demo.password })) : null,
       el("label", {}, [t("login.email"), email]),
       el("label", {}, [t("login.password"), password]),
       el("button", { class: "primary", type: "submit" }, t("login.signIn")),
@@ -489,7 +486,7 @@
 
   function sandboxNote() {
     if (!state.me.mail) {
-      return el("p", { class: "note" }, [el("strong", {}, t("noMail.title")), t(config.demo && config.demo.reset ? "noMail.textReset" : "noMail.text", { hours: config.demo && config.demo.reset })]);
+      return el("p", { class: "note" }, [el("strong", {}, t("noMail.title")), t("noMail.text")]);
     }
     if (state.production) return null;
     return el("p", { class: "note" }, [el("strong", {}, t("sandbox.title")), t("sandbox.text")]);

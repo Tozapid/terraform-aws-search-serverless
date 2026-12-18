@@ -36,7 +36,6 @@ flowchart LR
   L -->|RSS, HTML| SE[Search engines]
   L -->|Converse| BR[Amazon Bedrock]
   L -->|SendEmail| SES[SES]
-  EB2[EventBridge Scheduler, with reset_delay_hours, after a change] --> R[Lambda: reset]
 ```
 
 | Part | Service |
@@ -49,7 +48,6 @@ flowchart LR
 | Data | DynamoDB on demand, one table: searches, what they sent, their history, combined digests, settings, the month's AI spend |
 | Mail | SES, with a configuration set that counts opens and leaves links alone (mail only) |
 | AI digest | Amazon Bedrock, Converse API |
-| Demo reset | Lambda `lambda/reset.py`, a one-off EventBridge Scheduler schedule that the first change makes |
 
 ### Schedule and queue
 
@@ -120,7 +118,6 @@ module "search" {
 | `sender_address` | `""` | From address of the digests, on a domain verified in SES; empty: no mail, a run keeps its results in the history |
 | `totp_issuer` | `""` | Name of the site in an authenticator app; empty: Search and the host of the page |
 | `demo` | `false` | Public demo: the sign-in published and filled in, no password change or two-factor authentication, read-only administration |
-| `reset_delay_hours` | `0` | Hours after the first change that the demo is reset (`6` there); `0`: no reset |
 | `access_logs_bucket` | `""` | Bucket of the access logs (see [Access logs](#access-logs)) |
 | `site_backup` | `false` | Backups of the whole site to `<name>-backups-<account>` (see [Backups](#backups)) |
 | `max_searches_per_user`, `tick_minutes`, `collect_lead_minutes` | `10`, `5`, `180` | Searches per user, the schedule and the queue |
@@ -142,7 +139,7 @@ Steps to production:
 
 The demo used to be the module itself. `demo/moved.tf` keeps its bucket and distribution, and so its address; the rest is destroyed. The CI refuses a plan that destroys the table or the user pool, so the first apply after this change is done by hand ([From a workstation](#from-a-workstation)).
 
-The module keeps `demo` and `reset_delay_hours` for anyone who wants a public demo with a server.
+The module keeps the input `demo` for anyone who wants a public demo with a server; nothing resets its data.
 
 ## Deploy
 
@@ -224,10 +221,10 @@ The bucket is yours, in the same account: its policy has to let `delivery.logs.a
 ## Tests
 
 ```bash
-cd lambda && python3 -m unittest -v search_test reset_test
+cd lambda && python3 -m unittest -v search_test
 ```
 
-The tests use no network: the engines, DynamoDB, SES, Lambda, Cognito and Bedrock are faked. A request through SOCKS5 with a password is checked against a local server when PySocks is installed (`pip install -r lambda/requirements.txt`). The reset is tested end to end through the API, and every example of `seed/seed.json` must pass the checks of the page.
+The tests use no network: the engines, DynamoDB, SES, Lambda, Cognito and Bedrock are faked. A request through SOCKS5 with a password is checked against a local server when PySocks is installed (`pip install -r lambda/requirements.txt`). Every example of `seed/seed.json` must pass the checks of the page.
 
 ## Cost
 
@@ -254,7 +251,7 @@ The tests use no network: the engines, DynamoDB, SES, Lambda, Cognito and Bedroc
 | `dynamodb.tf`, `s3.tf` | The table and the page bucket |
 | `cloudfront.tf`, `dns.tf`, `web.tf`, `web/` | The distribution, the domain, the page and its translations (`i18n.js`) |
 | `ses.tf` | The SES configuration set of the digests (mail only) |
-| `reset.tf`, `lambda/reset.py`, `seed/seed.json` | The reset of a demo with a server, and the examples, which the static demo shows too |
+| `seed/seed.json` | The examples of the static demo |
 | `main.tf`, `terraform.tf`, `variables.tf`, `outputs.tf` | The module: its providers (`aws`, `aws.global`), inputs and outputs |
 | `demo/` | The public demo: static files, with `demo/web/` in place of the API |
 | `tests/module/` | A call of the module for `terraform validate` in the CI |
