@@ -8,9 +8,7 @@ Everything is Terraform and AWS managed services: no third-party API, no API key
 
 **<https://dez6kwn58upj9.cloudfront.net>**
 
-Sign in with `demo@example.com` / `Demo-Password-1` (the fields are filled in for you).
-
-The demo has **no mail**: it never sends a single message. Everything else works, on real search engines: create, edit, switch off and delete searches, preview what the engines find now, run a search now and read its results and AI digest in its history, turn on the combined digest, switch the language. The demo user is an administrator, so the users and the proxies are there to look at; changing them is not. The demo is public and goes back to its initial state **six hours after the first change** (a demo nobody changes is not reset): searches, their history and the settings are wiped, the examples of [`seed/seed.json`](seed/seed.json) are written again, the demo password is put back and any other user is deleted. Changing the password and two-factor authentication are hidden in the demo, so no visitor can lock the others out. The AI digest of the demo has a small monthly limit; once it is spent, runs go on without it until the next month.
+The demo is **static files**: the real page of [`web/`](web) with no server behind it, so nothing has to wake up and no sign-in is asked. Create, edit, switch off and delete searches, preview and run them, read their history, turn on the combined digest, switch the language: the answers of the API are made in your browser ([`demo/web/api.js`](demo/web/api.js)) over the examples of [`seed/seed.json`](seed/seed.json). What you change stays in your browser; **Start over** at the bottom of the page brings the examples back. No search engine or model is asked and no mail is sent: what a run finds in the demo is made up and says so. Every section of the settings is there to look at and click through: the password and two-factor authentication, the users, the proxies and the backups answer "Not available in the demo" to a change.
 
 ## Features
 
@@ -38,7 +36,6 @@ flowchart LR
   L -->|RSS, HTML| SE[Search engines]
   L -->|Converse| BR[Amazon Bedrock]
   L -->|SendEmail| SES[SES]
-  EB2[EventBridge Scheduler, demo only, after a change] --> R[Lambda: reset]
 ```
 
 | Part | Service |
@@ -51,7 +48,6 @@ flowchart LR
 | Data | DynamoDB on demand, one table: searches, what they sent, their history, combined digests, settings, the month's AI spend |
 | Mail | SES, with a configuration set that counts opens and leaves links alone (mail only) |
 | AI digest | Amazon Bedrock, Converse API |
-| Demo reset | Lambda `lambda/reset.py`, a one-off EventBridge Scheduler schedule that the first change makes |
 
 ### Schedule and queue
 
@@ -122,7 +118,6 @@ module "search" {
 | `sender_address` | `""` | From address of the digests, on a domain verified in SES; empty: no mail, a run keeps its results in the history |
 | `totp_issuer` | `""` | Name of the site in an authenticator app; empty: Search and the host of the page |
 | `demo` | `false` | Public demo: the sign-in published and filled in, no password change or two-factor authentication, read-only administration |
-| `reset_delay_hours` | `0` | Hours after the first change that the demo is reset (`6` there); `0`: no reset |
 | `access_logs_bucket` | `""` | Bucket of the access logs (see [Access logs](#access-logs)) |
 | `site_backup` | `false` | Backups of the whole site to `<name>-backups-<account>` (see [Backups](#backups)) |
 | `max_searches_per_user`, `tick_minutes`, `collect_lead_minutes` | `10`, `5`, `180` | Searches per user, the schedule and the queue |
@@ -140,7 +135,11 @@ Steps to production:
 
 ### The demo
 
-[`demo/`](demo) is the root module of the public demo: the module from `../` with `demo = true`, the published sign-in, the reset six hours after a change and no domain, so it answers at its CloudFront address and touches no DNS; it has no sender address, so nothing is made in SES and a run does everything but send (its status is "collected, no mail"); the reset keeps the month's AI spend, so the limit holds; point-in-time recovery is off, and the page bucket goes with its content on `terraform destroy`.
+[`demo/`](demo) is the root module of the public demo, and it does **not** deploy the module: only a private bucket and a CloudFront distribution (`demo/site.tf`) at its CloudFront address. It serves `web/` as it is, with two changes: `index.html` loads `demo/web/kit.js` and `demo/web/api.js` in place of the Cognito library, and `config.js` carries the examples. `kit.js`, the same in every `*-serverless` module, stands in for the sign-in, answers `/api` and keeps the changes in the browser; `api.js` holds the rules of this API. **A change of the API that the page relies on goes into `demo/web/api.js` too.** No Lambda, API Gateway, Cognito or DynamoDB.
+
+The demo used to be the module itself. `demo/moved.tf` keeps its bucket and distribution, and so its address; the rest is destroyed. The CI refuses a plan that destroys the table or the user pool, so the first apply after this change is done by hand ([From a workstation](#from-a-workstation)).
+
+The module keeps the input `demo` for anyone who wants a public demo with a server; nothing resets its data.
 
 ## Deploy
 
@@ -156,7 +155,7 @@ Steps to production:
 
 [`.github/workflows/terraform.yml`](.github/workflows/terraform.yml) only calls the shared workflow of [Tozapid/demo-ci-cd-skeleton](https://github.com/Tozapid/demo-ci-cd-skeleton), with `working_directory: demo`:
 
-- every push and pull request: `terraform fmt` and `terraform validate` of `demo/`, and with it of the module; the Lambda tests; the page's syntax check;
+- every push and pull request: `terraform fmt` and `terraform validate` of `demo/` and, through `tests/module/`, of the module; the Lambda tests; the page's syntax check;
 - pull requests from this repository: `terraform plan` in the environment `demo`;
 - a preview of a pull request, by hand: Run workflow with `preview` = its number deploys its last push once more as `search-serverless-pr<number>`, with its own state, and comments the address on it; it is destroyed when the pull request is merged or closed, by hand (`destroy`), or by the daily sweep, which also takes those not deployed for a week;
 - a push to `main` or a manual run: plan and apply in the environment `demo`. The job stops if the plan would destroy or replace a bucket, the table or the user pool. A manual run from another branch deploys that branch over the same site until `main` is deployed again;
@@ -181,7 +180,7 @@ terraform apply
 
 ## Backups
 
-With `site_backup = true` (production; the demo shows the section turned off) the module backs up the whole site to a bucket of its own, `<name>-backups-<account>` (`site-backup.tf`, encrypted with the AWS managed key `aws/s3`):
+With `site_backup = true` (production; the demo shows the section with made-up backups) the module backs up the whole site to a bucket of its own, `<name>-backups-<account>` (`site-backup.tf`, encrypted with the AWS managed key `aws/s3`):
 
 - the DynamoDB table, every item as DynamoDB JSON;
 - the Cognito users with their attributes, groups and two-factor state, and the groups (Cognito gives no passwords and no authenticator secrets);
@@ -222,20 +221,22 @@ The bucket is yours, in the same account: its policy has to let `delivery.logs.a
 ## Tests
 
 ```bash
-cd lambda && python3 -m unittest -v search_test reset_test
+cd lambda && python3 -m unittest -v search_test
 ```
 
-The tests use no network: the engines, DynamoDB, SES, Lambda, Cognito and Bedrock are faked. A request through SOCKS5 with a password is checked against a local server when PySocks is installed (`pip install -r lambda/requirements.txt`). The reset is tested end to end through the API, and every example of `seed/seed.json` must pass the checks of the page.
+The tests use no network: the engines, DynamoDB, SES, Lambda, Cognito and Bedrock are faked. A request through SOCKS5 with a password is checked against a local server when PySocks is installed (`pip install -r lambda/requirements.txt`). Every example of `seed/seed.json` must pass the checks of the page.
 
 ## Cost
 
 | Service | Test environment (demo) | Production, light use* |
 | --- | --- | --- |
-| Lambda, EventBridge, API Gateway, Cognito, CloudFront | free allowances | free allowances |
-| DynamoDB on demand, S3, CloudWatch Logs | a few cents | a few cents |
+| CloudFront | free allowance | free allowance |
+| Lambda, EventBridge, API Gateway, Cognito | — | free allowances |
+| DynamoDB on demand, CloudWatch Logs | — | a few cents |
+| S3 | under a cent | a few cents |
 | SES | — | $0.10 per 1,000 messages |
-| Bedrock (Nova 2 Lite), a digest ≈ 4,000 input and 500 output tokens ≈ $0.003 | at most `ai_monthly_limit_usd` ($0.20) | ≈ $0.08 per search with a daily digest |
-| **Total** | **≈ $0.25 a month** | **under $1 a month** |
+| Bedrock (Nova 2 Lite), a digest ≈ 4,000 input and 500 output tokens ≈ $0.003 | — | ≈ $0.08 per search with a daily digest |
+| **Total** | **under $0.01 a month** | **under $1 a month** |
 
 \* A handful of users, a few daily searches with the AI digest. A WAF web ACL is left out on purpose: it alone would cost about $5–6 a month. Prices change; check the AWS pricing pages for your region.
 
@@ -250,9 +251,10 @@ The tests use no network: the engines, DynamoDB, SES, Lambda, Cognito and Bedroc
 | `dynamodb.tf`, `s3.tf` | The table and the page bucket |
 | `cloudfront.tf`, `dns.tf`, `web.tf`, `web/` | The distribution, the domain, the page and its translations (`i18n.js`) |
 | `ses.tf` | The SES configuration set of the digests (mail only) |
-| `reset.tf`, `lambda/reset.py`, `seed/seed.json` | The reset of the demo and its examples |
+| `seed/seed.json` | The examples of the static demo |
 | `main.tf`, `terraform.tf`, `variables.tf`, `outputs.tf` | The module: its providers (`aws`, `aws.global`), inputs and outputs |
-| `demo/` | The public demo, a call of the module, and the moves of its state |
+| `demo/` | The public demo: static files, with `demo/web/` in place of the API |
+| `tests/module/` | A call of the module for `terraform validate` in the CI |
 | `examples/production/` | A starting point for production |
 
 ## Limitations

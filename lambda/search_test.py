@@ -1445,60 +1445,15 @@ class TickTest(Base):
         self.assertNotIn("collecting", self.item(search))
 
 
-class ArmResetTest(unittest.TestCase):
-    """The first change of the demo schedules its reset once."""
+class SeedTest(unittest.TestCase):
+    """The examples of the static demo (demo/) are searches the API takes."""
 
-    def setUp(self):
-        self.calls = []
-        test = self
-
-        class Scheduler:
-            def create_schedule(self, **kwargs):
-                test.calls.append(kwargs)
-                if len(test.calls) > 1:
-                    error = Exception("exists")
-                    error.response = {"Error": {"Code": "ConflictException"}}
-                    raise error
-
-        self.env = mock.patch.dict(os.environ, {
-            "RESET_SCHEDULE_NAME": "demo-reset", "RESET_DELAY_HOURS": "6",
-            "RESET_FUNCTION_ARN": "arn:aws:lambda:eu-central-1:1:function:demo-reset",
-            "RESET_ROLE_ARN": "arn:aws:iam::1:role/demo-reset-scheduler",
-        })
-        self.env.start()
-        app._scheduler = Scheduler()
-        app._reset_armed_until = 0.0
-
-    def tearDown(self):
-        self.env.stop()
-        app._scheduler = None
-        app._reset_armed_until = 0.0
-
-    def test_reads_and_errors_start_nothing(self):
-        app.arm_reset("GET", 200)
-        app.arm_reset("POST", 400)
-        self.assertEqual(self.calls, [])
-
-    def test_first_change_schedules_once(self):
-        app.arm_reset("POST", 200)
-        app.arm_reset("PUT", 200)
-        self.assertEqual(len(self.calls), 1)
-        call = self.calls[0]
-        self.assertEqual(call["Name"], "demo-reset")
-        self.assertTrue(call["ScheduleExpression"].startswith("at(20"))
-        self.assertEqual(call["ActionAfterCompletion"], "DELETE")
-        self.assertEqual(call["Target"]["Arn"], "arn:aws:lambda:eu-central-1:1:function:demo-reset")
-
-    def test_a_waiting_reset_is_left_alone(self):
-        self.calls.append({})  # a reset is waiting already: the next call conflicts
-        app.arm_reset("DELETE", 204)
-        app.arm_reset("POST", 200)
-        self.assertEqual(len(self.calls), 2)  # one try, then ten minutes of quiet
-
-    def test_off_without_a_reset(self):
-        with mock.patch.dict(os.environ, {"RESET_SCHEDULE_NAME": ""}):
-            app.arm_reset("POST", 200)
-        self.assertEqual(self.calls, [])
+    def test_seed_is_valid(self):
+        seed = Path(__file__).resolve().parent.parent / "seed" / "seed.json"
+        for entry in json.loads(seed.read_text(encoding="utf-8"))["searches"]:
+            with self.subTest(search=entry["name"]):
+                fields = {key: value for key, value in entry.items() if key in app.DEFAULTS or key == "query"}
+                app.clean_search({**fields, "recipient": OWNER}, OWNER, new=True)
 
 
 if __name__ == "__main__":
